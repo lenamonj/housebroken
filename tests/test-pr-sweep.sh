@@ -383,9 +383,11 @@ printf '%s' "$out" | grep -q "SWEEP UNREADABLE" || fail "an unreadable pull requ
 # a merged pull request from a branch of our own repository, which GitHub spells
 # in another case than the login, leaves no fork branch to tidy
 jq '.open = ["Me/r#2"] | .tidy = []' "$state" > "$state.new" && mv "$state.new" "$state"
+printf 'there\n' > "$tmp/branch"
 out=$(sweep) || fail "a merge in our own repository exited non-zero: $out"
 echo "$out" | grep -q '^MERGED Me/r#2 ' || fail "the merge in our own repository was not reported: $out"
 echo "$out" | grep -q '^TIDY' && fail "a branch of our own repository was put up for tidying: $out"
+jq -e '.tidy | length == 0' "$state" >/dev/null || fail "a branch of our own repository was stored for tidying: $(jq -c .tidy "$state")"
 
 # the last open pull request merging is a report, not a failure
 jq '.open = ["o/r#2"]' "$state" > "$state.new" && mv "$state.new" "$state"
