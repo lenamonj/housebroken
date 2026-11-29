@@ -126,6 +126,11 @@ fenced 1
 comment vercelli "This approach is wrong." > "$tmp/ic.json"
 out=$(run --since 2026-11-01T09:00:00Z --no-ci)
 echo "$out" | grep -q "^1 human item(s)" || fail "a human named like a bot was dropped: $out"
+# our own comment is ours however GitHub spells the login
+comment ME "The loader checks its read." > "$tmp/ic.json"
+out=$(run --since 2026-11-01T09:00:00Z --no-ci)
+echo "$out" | grep -q "^    2026-11-01T10:10:00Z yours: comment" || fail "our own comment, the login in another case, was not ours: $out"
+echo "$out" | grep -q "^0 human item(s)" || fail "our own comment counted as someone else's: $out"
 
 # a notification of another type is counted, not dropped in silence
 jq '. + [{repository: {full_name: "o/r"}, subject: {type: "Discussion", url: "x", title: "t"}, reason: "mention", updated_at: "2026-11-01T10:10:00Z"}]' "$tmp/feed.json" > "$tmp/feed2.json"

@@ -94,7 +94,7 @@ pr=$(gh pr view "$num" --repo "$repo" --json author,state,headRefOid 2>/dev/null
 author=$(printf '%s' "$pr" | jq -r '.author.login // "?"' | tr -d '\r')
 state=$(printf '%s' "$pr" | jq -r '.state // "?"' | tr -d '\r')
 head=$(printf '%s' "$pr" | jq -r '.headRefOid // ""' | tr -d '\r')
-[ "$author" = "$user" ] || { refused edit-pr-not-yours "$repo#$num is $author's, not yours" >&2; exit 2; }
+[ "$(lower "$author")" = "$(lower "$user")" ] || { refused edit-pr-not-yours "$repo#$num is $author's, not yours" >&2; exit 2; }
 [ "$state" = "OPEN" ] || { refused edit-pr-not-open "$repo#$num is $state; only an open pull request is edited" >&2; exit 2; }
 
 log="$home/edits/${repo%%/*}-${repo##*/}.log"

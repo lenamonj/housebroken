@@ -134,7 +134,7 @@ while IFS= read -r t; do
     [ -n "$e" ] || continue
     who=$(jq -r .who <<<"$e"); when=$(jq -r .t <<<"$e"); kind=$(jq -r .kind <<<"$e"); where=$(jq -r .where <<<"$e" | clean_line); rst=$(jq -r .rst <<<"$e"); bot=$(jq -r .bot <<<"$e"); role=$(jq -r .role <<<"$e")
     shown=$((shown + 1))
-    if [ "$who" = "$user" ]; then
+    if [ "$(lower "$who")" = "$(lower "$user")" ]; then
       echo "    $when yours: $kind$where"
     elif [ "$bot" = "true" ] || is_bot "$who"; then
       echo "    $when $who (bot): $kind$where${rst:+ [$rst]}"

@@ -134,6 +134,9 @@ reply 2 "The parser checks its read on main."
 # our own later comment does not make the outsider's the maintainer's; a bot's does not count as a voice
 { voice stranger NONE; voice me OWNER 2026-11-01T11:00:00Z; } | jq -s . > "$tmp/thread/ic.json"
 reply 2 "The parser checks its read on main."
+# nor is our own comment a voice when GitHub spells the login in another case
+{ voice maint MEMBER; voice ME CONTRIBUTOR 2026-11-01T11:00:00Z; } | jq -s . > "$tmp/thread/ic.json"
+reply 0 "The parser checks its read on main."
 { voice maint MEMBER; voice "codecov[bot]" NONE 2026-11-01T11:00:00Z; } | jq -s . > "$tmp/thread/ic.json"
 reply 0 "The parser checks its read on main."
 # nor does an account GitHub records as a bot, whatever it is called

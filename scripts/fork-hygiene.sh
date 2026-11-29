@@ -38,6 +38,8 @@ if [ -z "$ME" ]; then
   echo "fork-hygiene.sh: cannot determine the GitHub login; set HOUSEBROKEN_USER" >&2
   exit 1
 fi
+# HOUSEBROKEN_USER is typed by hand, and GitHub gives back its own spelling of an owner
+me=$(lower "$ME")
 
 if ! closed="$(gh search prs --author "$ME" --state closed --sort updated --json repository,number --limit "$MAX" \
   --jq '.[] | "\(.repository.nameWithOwner) \(.number)"')"; then
@@ -48,7 +50,7 @@ fi
 
 while read -r repo n; do
   [ -n "$repo" ] || continue
-  case "$repo" in "$ME"/*) continue ;; esac
+  [ "$(lower "${repo%%/*}")" != "$me" ] || continue
   # Tabs and @tsv: a branch name can hold a | or a #.
   # shellcheck disable=SC2016  # jq text
   info=$(gh pr view "$n" --repo "$repo" --json headRefName,headRepository,headRepositoryOwner,state,headRefOid \
@@ -57,7 +59,7 @@ while read -r repo n; do
     continue
   }
   IFS=$'\t' read -r owner fork branch state oid <<< "$info"
-  if [ "$owner" != "$ME" ] || [ "$fork" = "-" ] || [ "$branch" = "-" ]; then continue; fi
+  if [ "$(lower "$owner")" != "$me" ] || [ "$fork" = "-" ] || [ "$branch" = "-" ]; then continue; fi
   drop_fork_branch "$ME" "$fork" "$branch" "$state $repo#$n" "$DRY" "$oid"
 done <<< "$closed"
 

@@ -440,9 +440,9 @@ reviewed_under() { # repo head home
   local report="$3/reviews/review-${1%%/*}-${1##*/}-${2:0:12}.md" n
   [ -f "$report" ] || return 0
   n=$(awk -v repo="$1" '{sub(/\r$/, "")} NF == 0 {exit}
-    $1 == "review-of:" && of == "" {of = tolower($2)}
+    /^review-of:/ && !named {named = 1; of = $0; sub(/^review-of: */, "", of); sub(/ *$/, "", of)}
     $1 == "brief:" && !seen {seen = 1; brief = $2}
-    END {if (of == tolower(repo)) print "brief=" brief}' "$report" 2>/dev/null) || { echo unreadable; return 0; }
+    END {if (tolower(of) == tolower(repo)) print "brief=" brief}' "$report" 2>/dev/null) || { echo unreadable; return 0; }
   [ -n "$n" ] || return 0
   n=${n#brief=}
   case "$n" in ''|*[!0-9]*|???????*) echo 0 ;; *) echo "$n" ;; esac

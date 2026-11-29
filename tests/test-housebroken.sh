@@ -41,6 +41,8 @@ for sub in install-skill skill-path; do
   [ "$rc" -eq 2 ] || fail "$sub exited $rc, expected 2: $out"
   printf '%s\n' "$out" | grep -q "unknown subcommand" && fail "$sub was called an unknown subcommand: $out"
   printf '%s\n' "$out" | grep -q "run bash install.sh" || fail "$sub did not say how the skill is installed: $out"
+  # skill-path prints a path on stdout where it works; nothing may pass for one here
+  [ -z "$(bash "$hb" "$sub" 2>/dev/null)" ] || fail "$sub wrote to stdout"
 done
 
 # arguments reach the script
@@ -110,6 +112,15 @@ out=$(HOME="$tmp/home" bash "$hb" notes --list 2>&1)
 # a clone's skill is installed by install.sh, so the note names it
 printf '%s\n' "$out" | grep -q "SKILL.md is not this version's; run bash install.sh" || fail "a stale skill was not noted: $out"
 printf '%s\n' "$out" | grep -q "housebroken-gate.sh" && fail "a current hook was noted: $out"
+# a pip install keeps the dispatcher beside the scripts and the skill in skill/,
+# and its skill is installed by install-skill
+mkdir -p "$tmp/pkg/skill"
+cp -R "$repo/scripts" "$tmp/pkg/scripts"
+cp "$hb" "$tmp/pkg/scripts/housebroken"
+cp "$repo/skills/housebroken/SKILL.md" "$tmp/pkg/skill/SKILL.md"
+out=$(HOME="$tmp/home" bash "$tmp/pkg/scripts/housebroken" notes --list 2>&1)
+printf '%s\n' "$out" | grep -q "SKILL.md is not this version's; run housebroken install-skill" || fail "a pip install's stale skill was not noted: $out"
+printf '%s\n' "$out" | grep -q "run bash install.sh" && fail "a pip install was told to run install.sh: $out"
 cp "$repo/skills/housebroken/SKILL.md" "$skilldir/SKILL.md"
 out=$(HOME="$tmp/home" bash "$hb" notes --list 2>&1)
 printf '%s\n' "$out" | grep -q "is not this version's" && fail "current copies were noted: $out"

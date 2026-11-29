@@ -189,6 +189,11 @@ for_repo() { bash "$script" check "$report" --clone "$clone" --text "$reply" --r
 write_report sonnet "POST AS IS" "$now"
 for_repo octo/cat || fail "a review of the repository it names was refused"
 for_repo Octo/CAT || fail "a review of the repository it names, written in another case, was refused"
+sed 's#^review-of: .*#review-of: Octo/CAT#' "$report" > "$tmp/capitals" && mv "$tmp/capitals" "$report"
+for_repo octo/cat || fail "a report that names the repository in another case was refused"
+# --repo with no repository is a usage error, not a check that skips the line
+bash "$script" check "$report" --clone "$clone" --text "$reply" --repo >/dev/null 2>&1
+[ "$?" -eq 2 ] || fail "--repo with no repository did not exit 2"
 sed 's#^review-of: .*#review-of: octo-cat/x#' "$report" > "$tmp/other-repo" && mv "$tmp/other-repo" "$report"
 for_repo octo/cat-x && fail "a review of octo-cat/x cleared octo/cat-x, whose report name it shares"
 bash "$script" check "$report" --clone "$clone" --text "$reply" --repo octo/cat-x 2>&1 >/dev/null |
@@ -196,7 +201,9 @@ bash "$script" check "$report" --clone "$clone" --text "$reply" --repo octo/cat-
   fail "the review of another repository was not named"
 passes || fail "a check given no repository read the review-of line"
 sed '/^review-of:/d' "$report" > "$tmp/no-repo" && mv "$tmp/no-repo" "$report"
-for_repo octo/cat && fail "a report that names no repository cleared one"
+bash "$script" check "$report" --clone "$clone" --text "$reply" --repo octo/cat 2>&1 >/dev/null |
+  grep -q 'is a review of no repository, not of octo/cat: .*\[review-other-repository\]$' ||
+  fail "a report that names no repository cleared one, or was refused for something else"
 
 # a brief for a dirty clone, and a brief given Windows paths
 printf 'dirty\n' >> "$clone/a.txt"

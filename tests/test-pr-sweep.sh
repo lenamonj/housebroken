@@ -35,9 +35,9 @@ case "$*" in
     printf '{"total_count":%s}\n' "$(cat "$STUB_DIR/total" 2>/dev/null || grep -c . "$STUB_DIR/open")" | jq -r "$expr" ;;
   "pr view 1 --repo o/r"*) [ -f "$STUB_DIR/view1.fail" ] && exit 1; cat "$STUB_DIR/pr.json" ;;
   "pr view 1 --repo me/r"*|"pr view 1 --repo Me/r"*) cat "$STUB_DIR/pr.json" ;;
-  "pr view 2 --repo o/r"*|"pr view 2 --repo Me/r"*)
+  "pr view 2 --repo o/r"*|"pr view 2 --repo Me/R"*)
     [ -f "$STUB_DIR/view2.fail" ] && exit 1
-    echo "{\"state\":\"$(cat "$STUB_DIR/state2")\",\"url\":\"$(cat "$STUB_DIR/url2" 2>/dev/null || echo https://github.com/o/r/pull/2)\",\"mergedAt\":\"2026-10-30T10:00:00Z\",\"mergedBy\":{\"login\":\"maint\"},\"headRefName\":\"fix-2\",\"headRefOid\":\"abc222\",\"headRepository\":{\"name\":\"r\"},\"headRepositoryOwner\":{\"login\":\"$(cat "$STUB_DIR/owner2" 2>/dev/null || echo me)\"}}" ;;
+    echo "{\"state\":\"$(cat "$STUB_DIR/state2")\",\"url\":\"$(cat "$STUB_DIR/url2" 2>/dev/null || echo https://github.com/o/r/pull/2)\",\"mergedAt\":\"2026-10-30T10:00:00Z\",\"mergedBy\":{\"login\":\"maint\"},\"headRefName\":\"fix-2\",\"headRefOid\":\"abc222\",\"headRepository\":{\"name\":\"$(cat "$STUB_DIR/fork2" 2>/dev/null || echo r)\"},\"headRepositoryOwner\":{\"login\":\"$(cat "$STUB_DIR/owner2" 2>/dev/null || echo me)\"}}" ;;
   "api repos/me/r/git/ref/heads/fix-2"*)
     case "$(cat "$STUB_DIR/branch")" in
       gone) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
@@ -329,6 +329,17 @@ reviewed "review-of: o/x" "brief: $now" "verdict: POST AS IS"
 named 'no-review-of-head abc123'
 reviewed "brief: $now" "verdict: POST AS IS"
 named 'no-review-of-head abc123'
+# the line is read as review.sh check reads it: the first one, and all of it
+reviewed "review-of: o/x" "review-of: o/r" "brief: $now" "verdict: POST AS IS"
+named 'no-review-of-head abc123'
+reviewed "review-of: o/r and o/x" "brief: $now" "verdict: POST AS IS"
+named 'no-review-of-head abc123'
+reviewed "brief: $now" "verdict: POST AS IS" "" "review-of: o/r"
+named 'no-review-of-head abc123'
+# GitHub's spelling of the repository may be the one in capitals
+reviewed; printf 'review-of: o/r\nbrief: %s\n' "$now" > "$HOUSEBROKEN_HOME/reviews/review-O-R-abc123.md"
+[ "$(bash -c '. "$1" && reviewed_under O/R abc123 "$2"' _ "$(dirname "$script")/common.sh" "$HOUSEBROKEN_HOME")" = "$now" ] ||
+  fail "a repository GitHub spells in capitals did not find its review"
 # a review of another head, or of another repository's, is not a review of this one
 reviewed; printf 'brief: %s\n' "$now" > "$HOUSEBROKEN_HOME/reviews/review-o-r-def456.md"
 named 'no-review-of-head abc123'
@@ -382,12 +393,14 @@ printf '%s' "$out" | grep -q "SWEEP UNREADABLE" || fail "an unreadable pull requ
 
 # a merged pull request from a branch of our own repository, which GitHub spells
 # in another case than the login, leaves no fork branch to tidy
-jq '.open = ["Me/r#2"] | .tidy = []' "$state" > "$state.new" && mv "$state.new" "$state"
+jq '.open = ["Me/R#2"] | .tidy = []' "$state" > "$state.new" && mv "$state.new" "$state"
 printf 'there\n' > "$tmp/branch"
+printf 'R\n' > "$tmp/fork2"
 out=$(sweep) || fail "a merge in our own repository exited non-zero: $out"
-echo "$out" | grep -q '^MERGED Me/r#2 ' || fail "the merge in our own repository was not reported: $out"
+echo "$out" | grep -q '^MERGED Me/R#2 ' || fail "the merge in our own repository was not reported: $out"
 echo "$out" | grep -q '^TIDY' && fail "a branch of our own repository was put up for tidying: $out"
 jq -e '.tidy | length == 0' "$state" >/dev/null || fail "a branch of our own repository was stored for tidying: $(jq -c .tidy "$state")"
+rm -f "$tmp/fork2"
 
 # the last open pull request merging is a report, not a failure
 jq '.open = ["o/r#2"]' "$state" > "$state.new" && mv "$state.new" "$state"

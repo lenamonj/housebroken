@@ -24,7 +24,7 @@ cat > "$stub/gh" <<'STUB'
 expr=""; prev=""
 for a in "$@"; do [ "$prev" = "--jq" ] && expr="$a"; prev="$a"; done
 case "$*" in
-  "search prs --author u --state closed"*) echo "o/r 1" ;;
+  "search prs --author u --state closed"*|"search prs --author U --state closed"*) echo "o/r 1" ;;
   "pr view 1 --repo o/r"*)
     IFS=$'\t' read -r owner fork branch state oid < "$STUB_DIR/info"
     jq -n --arg o "$owner" --arg f "$fork" --arg b "$branch" --arg s "$state" --arg h "$oid" \
@@ -39,7 +39,7 @@ case "$*" in
             | {number: (split("#")[1] | tonumber), repository: {nameWithOwner: split("#")[0]}}]}} end)}}}' | jq -r "$expr" ;;
   "api -X DELETE"*) echo "$*" >> "$STUB_DIR/deleted" ;;
   "repo list"*) [ -f "$STUB_DIR/list.fail" ] && exit 1; printf 'o/r\nq/s\n' ;;
-  "search prs --author u --json"*) printf 'o/r\n' ;;
+  "search prs --author u --json"*|"search prs --author U --json"*) printf 'o/r\n' ;;
   *) exit 1 ;;
 esac
 STUB
@@ -55,6 +55,13 @@ echo "$out" | grep -q '^would delete u/r fix-it (CLOSED o/r#1)' || fail "no cand
 [ ! -f "$stub/deleted" ] || fail "a dry run deleted a branch"
 echo "$out" | grep -q 'forks with no PR' || fail "orphan fork section missing"
 echo "$out" | tail -1 | grep -q '^q/s $' || fail "the orphan fork was not listed: $out"
+# a login is one login whatever its case: GitHub spells the fork's owner u
+out=$(PATH="$stub:$PATH" HOUSEBROKEN_USER=U bash "$script" --dry-run)
+echo "$out" | grep -q '^would delete U/r fix-it (CLOSED o/r#1)' || fail "a login typed in capitals did not own its fork: $out"
+printf 'U\tr\tfix-it\tCLOSED\tabc123\n' > "$stub/info"
+out=$(hyg --dry-run)
+echo "$out" | grep -q '^would delete u/r fix-it (CLOSED o/r#1)' || fail "a fork whose owner GitHub spells in capitals was not ours: $out"
+info fix-it
 
 # an open pull request on any repository in the network keeps the branch
 ref true yes "downstream/r#9"

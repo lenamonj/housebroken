@@ -275,7 +275,10 @@ cmd_check() {
     case "$1" in
       --clone) clone="${2:-}"; shift ;;
       --text) texts+=("${2:-}"); shift ;;
-      --repo) repo="${2:-}"; shift ;;
+      --repo)
+        repo="${2:-}"
+        case "$repo" in */*) ;; *) bad_usage "check --repo needs owner/repo" ;; esac
+        shift ;;
       *) bad_usage "unknown argument: $1" ;;
     esac
     shift

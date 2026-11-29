@@ -78,7 +78,8 @@ policy "CLEAN (no policy file names AI)"
 edit 2 "The loader checks its read, see #99999999."
 grep -q "does not exist" "$tmp/out" || fail "a reference to nothing was not named: $(cat "$tmp/out")"
 
-# only an open pull request of ours
+# only an open pull request of ours, and a login is one login whatever its case
+HOUSEBROKEN_USER=ME edit 0 "The loader checks its read before it returns."
 printf 'The loader checks its read before it returns.\n' > "$tmp/b.md"
 out=$(bash "$script" octocat/Hello-World 8 --body-file "$tmp/b.md" 2>&1) && fail "someone else's pull request was edited"
 printf '%s' "$out" | grep -q "is other's, not yours" || fail "the wrong author was not named: $out"

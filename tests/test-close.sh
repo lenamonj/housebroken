@@ -101,6 +101,10 @@ grep -q "api -X DELETE repos/me/Hello-World/git/refs/heads/fix-it" "$STUB_WRITES
 grep -q "we closed #9: The same fix landed upstream" "$HOUSEBROKEN_HOME/notes/octocat-Hello-World.md" || fail "the close was not recorded in notes"
 grep -q " octocat/Hello-World#9$" "$HOUSEBROKEN_HOME/replies/octocat-Hello-World.log" || fail "the close was not logged for the spacing"
 tail -n 1 "$tmp/out" | grep -q "^closed octocat/Hello-World#9$" || fail "the last line is not the close: $(tail -n 1 "$tmp/out")"
+# a login is one login whatever its case: the pull request and its fork branch are still ours
+fresh
+HOUSEBROKEN_USER=ME closepr 0 9 "$note"
+grep -q "api -X DELETE repos/ME/Hello-World/git/refs/heads/fix-it" "$STUB_WRITES" || fail "a login typed in capitals did not own its fork branch: $(cat "$STUB_WRITES")"
 
 # only an open pull request of ours, and a read that failed is not one
 fresh

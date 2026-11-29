@@ -136,7 +136,7 @@ else
         ($ic[0][] | {t: .created_at, who: .user.login, type: .user.type, r: .author_association}),
         ($rv[0][] | {t: .submitted_at, who: .user.login, type: .user.type, r: .author_association}),
         ($rc[0][] | {t: .created_at, who: .user.login, type: .user.type, r: .author_association}) ]
-      | map(select(.who != null and .who != $me and (.type // "") != "Bot")) | sort_by(.t) | reverse
+      | map(select(.who != null and (.who | ascii_downcase) != ($me | ascii_downcase) and (.type // "") != "Bot")) | sort_by(.t) | reverse
       | .[] | "\(.who) \(.r // "?")"' | tr -d '\r')
     while IFS= read -r v; do
       [ -n "$v" ] || continue
