@@ -87,6 +87,9 @@ if [ -z "$ME" ]; then
   echo "pr-sweep.sh: cannot determine the GitHub login; set HOUSEBROKEN_USER" >&2
   exit 1
 fi
+# what the login is compared as: HOUSEBROKEN_USER is typed by hand, and GitHub
+# gives back its own spelling of an owner or an author
+me=$(lower "$ME")
 
 if ! list="$(gh search prs --author "$ME" --state open --limit "$MAX" --json repository,number,title,updatedAt \
   --jq '.[] | [.repository.nameWithOwner, (.number | tostring), .updatedAt, .title] | @tsv' | sort)"; then
@@ -146,7 +149,7 @@ $id"
     head_branch="$(printf '%s' "$v" | jq -r '.headRefName // "-"' | tr -d '\r')"
     head_oid="$(printf '%s' "$v" | jq -r '.headRefOid // "-"' | tr -d '\r')"
     gone_state="$(printf '%s' "$v" | jq -r '.state // "-"' | tr -d '\r')"
-    if [ "$gone_state" != OPEN ] && [ "$head_owner" = "$ME" ] && [ "$gone_repo" != "$ME/$head_fork" ] && [ "$head_branch" != "-" ]; then
+    if [ "$gone_state" != OPEN ] && [ "$(lower "$head_owner")" = "$me" ] && [ "$(lower "$gone_repo")" != "$me/$(lower "$head_fork")" ] && [ "$head_branch" != "-" ]; then
       tidy="$(printf '%s\n%s\n' "$tidy" "$ME/$head_fork $head_branch $id $head_oid")"
     fi
     case "$gone_state" in
@@ -241,7 +244,7 @@ while IFS=$'\t' read -r repo num updated title; do
   # A gate reads a pull request when it is pushed, so one filed before a review
   # item existed is never read under it. The reports are this machine's, and a
   # pull request in a repository of our own never went through the door.
-  if [ "${repo%%/*}" != "$ME" ]; then
+  if [ "$(lower "${repo%%/*}")" != "$me" ]; then
     mark=""
     if [ -z "$head_oid" ]; then
       mark="head-unread"
@@ -265,7 +268,7 @@ while IFS=$'\t' read -r repo num updated title; do
   why=""
   # The role is GitHub's word on who spoke last: a maintainer is answered, an
   # outsider is read, and the desk should know which before it drafts.
-  [ "$la_user" != "-" ] && [ "$la_user" != "$ME" ] && why="$why last-word:$la_user@${la_time:0:10} role:$(printf '%s' "$la_role" | tr '[:upper:]' '[:lower:]')"
+  [ "$la_user" != "-" ] && [ "$(lower "$la_user")" != "$me" ] && why="$why last-word:$la_user@${la_time:0:10} role:$(printf '%s' "$la_role" | tr '[:upper:]' '[:lower:]')"
   [ "$decision" = "CHANGES_REQUESTED" ] && why="$why changes-requested"
   [ "$ci" = "FAILING" ] && why="$why ci-failing"
   [ "$ci" = "no-ci-on-head" ] && why="$why no-ci-on-head"

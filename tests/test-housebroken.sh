@@ -33,6 +33,16 @@ bash "$hb" >/dev/null || fail "no argument exited non-zero"
 bash "$hb" nosuch >/dev/null 2>&1
 [ "$?" -eq 2 ] || fail "unknown subcommand did not exit 2"
 
+# the door lists install-skill and skill-path; the Python command answers them, so
+# reaching this dispatcher means install.sh or a clone, and it says how the skill
+# gets installed there rather than calling the door's own subcommand unknown
+for sub in install-skill skill-path; do
+  out=$(bash "$hb" "$sub" 2>&1); rc=$?
+  [ "$rc" -eq 2 ] || fail "$sub exited $rc, expected 2: $out"
+  printf '%s\n' "$out" | grep -q "unknown subcommand" && fail "$sub was called an unknown subcommand: $out"
+  printf '%s\n' "$out" | grep -q "run bash install.sh" || fail "$sub did not say how the skill is installed: $out"
+done
+
 # arguments reach the script
 out=$(bash "$hb" prior-art --help) || fail "prior-art --help exited non-zero"
 printf '%s\n' "$out" | grep -q "usage: prior-art.sh" || fail "prior-art usage not returned"
@@ -97,7 +107,8 @@ printf '%s\n' "$out" | grep -q "is not this version's" && fail "install-hook war
 cmp -s "$repo/scripts/gate-hook.sh" "$tmp/home/.claude/hooks/housebroken-gate.sh" || fail "install-hook did not replace the stale hook"
 printf 'old skill\n' > "$skilldir/SKILL.md"
 out=$(HOME="$tmp/home" bash "$hb" notes --list 2>&1)
-printf '%s\n' "$out" | grep -q "SKILL.md is not this version's; run housebroken install-skill" || fail "a stale skill was not noted: $out"
+# a clone's skill is installed by install.sh, so the note names it
+printf '%s\n' "$out" | grep -q "SKILL.md is not this version's; run bash install.sh" || fail "a stale skill was not noted: $out"
 printf '%s\n' "$out" | grep -q "housebroken-gate.sh" && fail "a current hook was noted: $out"
 cp "$repo/skills/housebroken/SKILL.md" "$skilldir/SKILL.md"
 out=$(HOME="$tmp/home" bash "$hb" notes --list 2>&1)

@@ -97,7 +97,7 @@ if ! refs=$(bash "$here/ref-check.sh" "${refargs[@]}" 2>&1); then
   refuse reply-reference-not-found "it names something that does not exist: $(printf '%s\n' "$refs" | grep 'NOT FOUND' | tr -s ' ' | tr '\n' ';')"
 fi
 if [ -n "$report" ]; then
-  checked=$(bash "$here/review.sh" check "$report" --text "$body" 2>&1) || refuse reply-review-not-clear "the review does not clear this text: $checked"
+  checked=$(bash "$here/review.sh" check "$report" --text "$body" --repo "$repo" 2>&1) || refuse reply-review-not-clear "the review does not clear this text: $checked"
 fi
 
 # Whom this answers. One thread read, every page, into a file: a long thread

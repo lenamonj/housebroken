@@ -27,7 +27,7 @@
 #   bash review.sh brief --author MODEL --repo owner/repo [--reviewer MODEL]
 #                        [--clone DIR [--base REF]] [--text FILE]...
 #                        [--context FILE]...
-#   bash review.sh check REPORT [--clone DIR] [--text FILE]...
+#   bash review.sh check REPORT [--clone DIR] [--text FILE]... [--repo owner/repo]
 #   bash review.sh --help
 #
 # reviewer  prints the model that reviews work written by MODEL.
@@ -37,7 +37,8 @@
 #           keyed by the clone's head, or by the first text's sha256 when there
 #           is no clone.
 # check     exits 0 when REPORT may gate a filing or a reply, 1 when it may
-#           not, with the reason on stderr, and 2 on a usage error.
+#           not, with the reason on stderr, and 2 on a usage error. With
+#           --repo, the report's review-of line must name that repository.
 #
 # Environment:
 #   HOUSEBROKEN_HOME  work directory, default $HOME/.housebroken.
@@ -266,7 +267,7 @@ EOF
 }
 
 cmd_check() {
-  local report="${1:-}" clone="" t
+  local report="${1:-}" clone="" repo="" t
   local texts=()
   [ -n "$report" ] || bad_usage "check needs the report path"
   shift
@@ -274,6 +275,7 @@ cmd_check() {
     case "$1" in
       --clone) clone="${2:-}"; shift ;;
       --text) texts+=("${2:-}"); shift ;;
+      --repo) repo="${2:-}"; shift ;;
       *) bad_usage "unknown argument: $1" ;;
     esac
     shift
@@ -291,6 +293,14 @@ cmd_check() {
   reviewer=$(field reviewer-model)
   verdict=$(field verdict | tr '[:lower:]' '[:upper:]')
   head=$(field head)
+  # Two repositories can share a report name (a-b/c and a/b-c), so the report
+  # clears only the repository it says it reviewed.
+  if [ -n "$repo" ]; then
+    local of
+    of=$(field review-of)
+    [ "$(lower "$of")" = "$(lower "$repo")" ] ||
+      refuse review-other-repository "$report is a review of ${of:-no repository}, not of $repo: its review-of line names the repository it read"
+  fi
   [ -n "$author" ] || refuse review-no-author-model "$report names no author-model in its header, the lines above the first blank line"
   why=$(objection "$(family "$author")" "$(family "$reviewer")")
   [ -z "$why" ] || { refused_reason "$why" >&2; exit 1; }

@@ -427,14 +427,24 @@ has_role() { case "$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')" in OWNER|ME
 # shellcheck disable=SC2034  # read by the scripts that source this file
 review_brief_items=13
 
+# GitHub logins and repository names are one name in any case.
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
 # The brief a head was reviewed under, read from the header of the report
 # review.sh names for that head: its number, 0 when the header carries none or
 # one no brief will reach, "unreadable" when the report cannot be read, and
-# nothing when this machine holds no report for the head.
+# nothing when this machine holds no report of this repository for the head.
+# The name alone does not say which: a-b/c and a/b-c share it, so the report's
+# review-of line must name the repository.
 reviewed_under() { # repo head home
   local report="$3/reviews/review-${1%%/*}-${1##*/}-${2:0:12}.md" n
   [ -f "$report" ] || return 0
-  n=$(awk '{sub(/\r$/, "")} NF == 0 {exit} $1 == "brief:" {print $2; exit}' "$report" 2>/dev/null) || { echo unreadable; return 0; }
+  n=$(awk -v repo="$1" '{sub(/\r$/, "")} NF == 0 {exit}
+    $1 == "review-of:" && of == "" {of = tolower($2)}
+    $1 == "brief:" && !seen {seen = 1; brief = $2}
+    END {if (of == tolower(repo)) print "brief=" brief}' "$report" 2>/dev/null) || { echo unreadable; return 0; }
+  [ -n "$n" ] || return 0
+  n=${n#brief=}
   case "$n" in ''|*[!0-9]*|???????*) echo 0 ;; *) echo "$n" ;; esac
 }
 

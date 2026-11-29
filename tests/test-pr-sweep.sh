@@ -27,17 +27,17 @@ cat > "$tmp/bin/gh" <<'STUB'
 expr="."; prev=""
 for a in "$@"; do [ "$prev" = "--jq" ] && expr="$a"; prev="$a"; done
 case "$*" in
-  "search prs --author me --state open"*) cat "$STUB_DIR/open" ;;
-  "search prs --author me --state closed"*) cat "$STUB_DIR/closed" 2>/dev/null || true ;;
+  "search prs --author me --state open"*|"search prs --author ME --state open"*) cat "$STUB_DIR/open" ;;
+  "search prs --author me --state closed"*|"search prs --author ME --state closed"*) cat "$STUB_DIR/closed" 2>/dev/null || true ;;
   # the count GitHub reports, by default the rows the open search returns
-  "api search/issues?q=is:pr+author:me+is:open"*)
+  "api search/issues?q=is:pr+author:me+is:open"*|"api search/issues?q=is:pr+author:ME+is:open"*)
     [ -f "$STUB_DIR/total.fail" ] && exit 1
     printf '{"total_count":%s}\n' "$(cat "$STUB_DIR/total" 2>/dev/null || grep -c . "$STUB_DIR/open")" | jq -r "$expr" ;;
   "pr view 1 --repo o/r"*) [ -f "$STUB_DIR/view1.fail" ] && exit 1; cat "$STUB_DIR/pr.json" ;;
-  "pr view 1 --repo me/r"*) cat "$STUB_DIR/pr.json" ;;
-  "pr view 2 --repo o/r"*)
+  "pr view 1 --repo me/r"*|"pr view 1 --repo Me/r"*) cat "$STUB_DIR/pr.json" ;;
+  "pr view 2 --repo o/r"*|"pr view 2 --repo Me/r"*)
     [ -f "$STUB_DIR/view2.fail" ] && exit 1
-    echo "{\"state\":\"$(cat "$STUB_DIR/state2")\",\"url\":\"$(cat "$STUB_DIR/url2" 2>/dev/null || echo https://github.com/o/r/pull/2)\",\"mergedAt\":\"2026-10-30T10:00:00Z\",\"mergedBy\":{\"login\":\"maint\"},\"headRefName\":\"fix-2\",\"headRefOid\":\"abc222\",\"headRepository\":{\"name\":\"r\"},\"headRepositoryOwner\":{\"login\":\"me\"}}" ;;
+    echo "{\"state\":\"$(cat "$STUB_DIR/state2")\",\"url\":\"$(cat "$STUB_DIR/url2" 2>/dev/null || echo https://github.com/o/r/pull/2)\",\"mergedAt\":\"2026-10-30T10:00:00Z\",\"mergedBy\":{\"login\":\"maint\"},\"headRefName\":\"fix-2\",\"headRefOid\":\"abc222\",\"headRepository\":{\"name\":\"r\"},\"headRepositoryOwner\":{\"login\":\"$(cat "$STUB_DIR/owner2" 2>/dev/null || echo me)\"}}" ;;
   "api repos/me/r/git/ref/heads/fix-2"*)
     case "$(cat "$STUB_DIR/branch")" in
       gone) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
@@ -174,6 +174,8 @@ ball 'last-word:stranger@2026-11-01 role:none' '[]' "$(said stranger NONE)"
 ball 'last-word:fan@2026-11-01 role:contributor' '[]' "$(said fan CONTRIBUTOR)"
 ball 'last-word:devinrsmith' '[]' "$(said devinrsmith)"
 ball 'last-word:apache-fan' '[]' "$(said apache-fan)"
+# a login is one login whatever its case: the last word was ours
+ball '^ok ' '[]' "$(said ME)"
 ball '^ok ' '[]' "$(said 'github-actions')"
 ball '^ok ' '[]' "$(said 'renovate[bot]')"
 for bad in TIMED_OUT STARTUP_FAILURE CANCELLED FAILURE STALE; do
@@ -319,6 +321,14 @@ named 'reviewed-under-an-unnumbered-brief abc123'
 # the header's first brief line is the one read, as review.sh check reads its fields
 reviewed "review-of: o/r" "brief: $((now - 1))" "brief: $now" "verdict: POST AS IS"
 named "reviewed-under-brief-$((now - 1))-of-$now abc123"
+# a report is of the repository its review-of line names, in any case: o-x/r and
+# o/x-r share a report name
+reviewed "review-of: O/R" "brief: $now" "verdict: POST AS IS"
+unnamed "a review of this repository, written in another case, was named"
+reviewed "review-of: o/x" "brief: $now" "verdict: POST AS IS"
+named 'no-review-of-head abc123'
+reviewed "brief: $now" "verdict: POST AS IS"
+named 'no-review-of-head abc123'
 # a review of another head, or of another repository's, is not a review of this one
 reviewed; printf 'brief: %s\n' "$now" > "$HOUSEBROKEN_HOME/reviews/review-o-r-def456.md"
 named 'no-review-of-head abc123'
@@ -327,15 +337,15 @@ named 'no-review-of-head abc123'
 # a real head has forty characters and its report is named by the first twelve
 long=0123456789abcdef0123456789abcdef01234567
 jq --arg h "$long" '.headRefOid = $h' "$tmp/pr.json" > "$tmp/pr.new" && mv "$tmp/pr.new" "$tmp/pr.json"
-reviewed; printf 'brief: %s\n' "$now" > "$HOUSEBROKEN_HOME/reviews/review-o-r-${long:0:12}.md"
+reviewed; printf 'review-of: o/r\nbrief: %s\n' "$now" > "$HOUSEBROKEN_HOME/reviews/review-o-r-${long:0:12}.md"
 unnamed "a forty-character head reviewed under the current brief was named"
 reviewed
 named "no-review-of-head ${long:0:12}"
 # a number past any brief is not a review under this one
-reviewed; printf 'brief: 99999999999999999999\n' > "$HOUSEBROKEN_HOME/reviews/review-o-r-${long:0:12}.md"
+reviewed; printf 'review-of: o/r\nbrief: 99999999999999999999\n' > "$HOUSEBROKEN_HOME/reviews/review-o-r-${long:0:12}.md"
 named 'reviewed-under-an-unnumbered-brief 0123456789ab'
 # a report that cannot be read is said, not taken for one with no number
-reviewed; printf 'brief: %s\n' "$now" > "$HOUSEBROKEN_HOME/reviews/review-o-r-0123456789ab.md"
+reviewed; printf 'review-of: o/r\nbrief: %s\n' "$now" > "$HOUSEBROKEN_HOME/reviews/review-o-r-0123456789ab.md"
 chmod 000 "$HOUSEBROKEN_HOME/reviews/review-o-r-0123456789ab.md"
 # root reads it anyway, so the case runs only where the mode holds
 if [ ! -r "$HOUSEBROKEN_HOME/reviews/review-o-r-0123456789ab.md" ]; then
@@ -352,6 +362,10 @@ pr "$green"
 reviewed
 printf 'me/r\t1\t2026-11-01T10:00:00Z\tOpen one\n' > "$tmp/open"
 unnamed "a pull request in our own repository was named"
+printf 'Me/r\t1\t2026-11-01T10:00:00Z\tOpen one\n' > "$tmp/open"
+unnamed "a pull request in our own repository, its owner in another case than the login, was named"
+out=$(PATH="$tmp/bin:$PATH" HOUSEBROKEN_USER=ME bash "$script" --state "$state" --all) || fail "a login typed in capitals exited non-zero: $out"
+printf '%s\n' "$out" | grep -qE '^READ |not read under' && fail "a login typed in capitals did not own its repository: $out"
 printf 'me/r\t1\t2026-11-01T10:00:00Z\tOpen one\no/r\t1\t2026-11-01T10:00:00Z\tOpen one\n' > "$tmp/open"
 out=$(sweep) || fail "a sweep of two open pull requests exited non-zero: $out"
 printf '%s\n' "$out" | grep -qx "not read under the current review brief: 1 of 2 (housebroken sweep --all names them)" || fail "the count is not of every open pull request: $out"
@@ -366,10 +380,19 @@ rm -f "$tmp/view1.fail"
 [ "$rc" -eq 1 ] || fail "an unreadable open pull request exited $rc: $out"
 printf '%s' "$out" | grep -q "SWEEP UNREADABLE" || fail "an unreadable pull request was not named: $out"
 
+# a merged pull request from a branch of our own repository, which GitHub spells
+# in another case than the login, leaves no fork branch to tidy
+jq '.open = ["Me/r#2"] | .tidy = []' "$state" > "$state.new" && mv "$state.new" "$state"
+out=$(sweep) || fail "a merge in our own repository exited non-zero: $out"
+echo "$out" | grep -q '^MERGED Me/r#2 ' || fail "the merge in our own repository was not reported: $out"
+echo "$out" | grep -q '^TIDY' && fail "a branch of our own repository was put up for tidying: $out"
+
 # the last open pull request merging is a report, not a failure
 jq '.open = ["o/r#2"]' "$state" > "$state.new" && mv "$state.new" "$state"
 : > "$tmp/open"
 printf 'there\n' > "$tmp/branch"
+# GitHub spells the fork's owner in another case than the login
+printf 'Me\n' > "$tmp/owner2"
 out=$(sweep); rc=$?
 [ "$rc" -eq 0 ] || fail "no open pull requests left exited $rc: $out"
 echo "$out" | grep -q '^MERGED o/r#2 ' || fail "the last merge was not reported: $out"

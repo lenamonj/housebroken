@@ -248,6 +248,12 @@ review sonnet "POST AS IS"
 out=$(bash "$script" octocat/Hello-World --title t --body-file "$clean" 2>&1); rc=$?
 [ "$rc" -eq 0 ] || fail "a reviewed clean dry run exited $rc, expected 0: $out"
 printf '%s' "$out" | grep -q "DRY RUN, not filed" || fail "clean dry run did not print the command"
+# octocat-Hello/World shares this report name: its review does not clear octocat/Hello-World
+sed 's#^review-of: .*#review-of: octocat-Hello/World#' "$report" > "$report.other" && mv "$report.other" "$report"
+out=$(bash "$script" octocat/Hello-World --title t --body-file "$clean" 2>&1); rc=$?
+[ "$rc" -eq 2 ] || fail "a review of the repository that shares the report name exited $rc, expected 2: $out"
+printf '%s' "$out" | grep -q '\[review-other-repository\]' || fail "the review of another repository was not named: $out"
+review sonnet "POST AS IS"
 
 # no proof, a declaration that does not pass, or a review that never read the
 # declaration each stop the filing

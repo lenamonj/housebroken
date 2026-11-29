@@ -284,7 +284,7 @@ if [ ! -f "$review" ]; then
   refused file-pr-no-review "no adversarial review at $review - run review.sh brief with --text $decl and have a different model attack this head" >&2
   exit 2
 fi
-bash "$(dirname "$0")/review.sh" check "$review" --clone . --text "$bodyfile" --text "$decl" >/dev/null || exit 2
+bash "$(dirname "$0")/review.sh" check "$review" --clone . --text "$bodyfile" --text "$decl" --repo "$repo" >/dev/null || exit 2
 
 if [ "${FILE_PR_DRY:-0}" = "1" ]; then
   printf 'DRY RUN, not filed:\ngh pr create -R %s' "$repo"

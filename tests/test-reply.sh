@@ -226,6 +226,11 @@ sha() { (sha256sum "$1" 2>/dev/null || shasum -a 256 "$1") | awk '{print $1}'; }
 printf 'The parser checks its read on main.\n' > "$tmp/r.md"
 sed -i.bak "s/sha256:0000/sha256:$(sha "$tmp/r.md")/" "$tmp/report.md" && rm -f "$tmp/report.md.bak"
 reply 0 "The parser checks its read on main." --review "$tmp/report.md"
+# a review of octocat-Hello/World, which shares the report name, does not clear a reply here
+sed -i.bak 's#^review-of: .*#review-of: octocat-Hello/World#' "$tmp/report.md" && rm -f "$tmp/report.md.bak"
+reply 2 "The parser checks its read on main." --review "$tmp/report.md"
+grep -q 'review-other-repository' "$tmp/out" || fail "a review of another repository cleared the reply: $(cat "$tmp/out")"
+sed -i.bak 's#^review-of: .*#review-of: octocat/Hello-World#' "$tmp/report.md" && rm -f "$tmp/report.md.bak"
 
 # ten minutes between replies to one repository
 mkdir -p "$HOUSEBROKEN_HOME/replies"

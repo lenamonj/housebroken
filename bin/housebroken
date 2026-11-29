@@ -129,6 +129,12 @@ case "$cmd" in
   push)      script=push.sh ;;
   close)     script=close.sh ;;
   install-hook) script=gate-hook.sh; set -- --install ;;
+  # The Python command answers these two before it calls this file, so here the
+  # install is install.sh's or a clone's, and install.sh installs the skill.
+  install-skill|skill-path)
+    echo "housebroken: $cmd belongs to the pip, pipx and uv installs; this one came from install.sh or a clone, and install.sh installs the skill: run bash install.sh from the repository again" >&2
+    exit 2
+    ;;
   *)
     echo "housebroken: unknown subcommand: $cmd (try: housebroken help)" >&2
     exit 2
@@ -151,9 +157,8 @@ stale() { # installed-copy packaged-copy command
     echo "note: $1 is not this version's; run $3" >&2
   fi
 }
-for packaged in "$scripts_dir/../skill/SKILL.md" "$scripts_dir/../skills/housebroken/SKILL.md"; do
-  stale "$HOME/.claude/skills/housebroken/SKILL.md" "$packaged" "housebroken install-skill"
-done
+stale "$HOME/.claude/skills/housebroken/SKILL.md" "$scripts_dir/../skill/SKILL.md" "housebroken install-skill"
+stale "$HOME/.claude/skills/housebroken/SKILL.md" "$scripts_dir/../skills/housebroken/SKILL.md" "bash install.sh"
 [ "$cmd" = "install-hook" ] || stale "$HOME/.claude/hooks/housebroken-gate.sh" "$scripts_dir/gate-hook.sh" "housebroken install-hook"
 
 export HOUSEBROKEN_HOME

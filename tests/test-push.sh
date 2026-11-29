@@ -58,6 +58,11 @@ sed -i.bak 's/^verdict: POST AS IS$/verdict: DO NOT POST/' "$report" && rm -f "$
 out=$(bash "$script" o/r . 2>&1) && fail "a head the review refused was pushed"
 [ "$(git -C "$root/fork.git" rev-parse fix)" != "$(git rev-parse HEAD)" ] || fail "the refused head reached the fork"
 ready
+# a review of another repository does not clear this one's head
+sed -i.bak 's#^review-of: .*#review-of: o/other#' "$report" && rm -f "$report.bak"
+out=$(bash "$script" o/r . 2>&1) && fail "a head reviewed for another repository was pushed"
+printf '%s' "$out" | grep -q 'review-other-repository' || fail "the review of another repository was not named: $out"
+ready
 out=$(bash "$script" o/r . 2>&1) || fail "a reviewed fast-forward was refused: $out"
 [ "$(git -C "$root/fork.git" rev-parse fix)" = "$(git rev-parse HEAD)" ] || fail "the push did not reach the fork"
 log=$(ls "$HOUSEBROKEN_HOME/pushes/"*)
@@ -91,6 +96,12 @@ stamp main
 out=$(PUSH_DRY=1 bash "$script" o/r . --rework "rebased onto main so CI runs" 2>&1) || fail "a rebase that kept the patch was refused: $out"
 printf '%s' "$out" | grep -q "review of ${old:0:12} holds" || fail "the carried review was not named: $out"
 printf '%s' "$out" | grep -q -- "--force-with-lease=fix:" || fail "the rebase was not a lease-guarded force: $out"
+# the review carried is held to the repository too
+oldreport="$HOUSEBROKEN_HOME/reviews/review-o-r-${old:0:12}.md"
+sed -i.bak 's#^review-of: .*#review-of: o/other#' "$oldreport" && rm -f "$oldreport.bak"
+out=$(PUSH_DRY=1 bash "$script" o/r . --rework "rebased onto main so CI runs" 2>&1) && fail "a rebase carried the review of another repository"
+printf '%s' "$out" | grep -q "no review of head" || fail "the carried review of another repository was not refused: $out"
+sed -i.bak 's#^review-of: .*#review-of: o/r#' "$oldreport" && rm -f "$oldreport.bak"
 # without a stamped base on either side nothing can be compared
 sed -i.bak '/^base: /d' "$HOUSEBROKEN_HOME/branch-checks/$old" && rm -f "$HOUSEBROKEN_HOME/branch-checks/$old.bak"
 out=$(PUSH_DRY=1 bash "$script" o/r . --rework "rebased" 2>&1) && fail "a review was carried with no base to compare against"

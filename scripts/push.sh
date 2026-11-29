@@ -78,11 +78,11 @@ patch_id() { # head
 reviews="$home/reviews/review-${repo%%/*}-${repo##*/}"
 review="$reviews-${head:0:12}.md"
 if [ -f "$review" ]; then
-  bash "$here/review.sh" check "$review" --clone . >/dev/null || exit 2
+  bash "$here/review.sh" check "$review" --clone . --repo "$repo" >/dev/null || exit 2
 else
   old="$reviews-${theirs:0:12}.md"
   if [ -f "$old" ] && [ "$(patch_id "$head")" = "$(patch_id "$theirs")" ] && [ -n "$(patch_id "$head")" ] \
-     && grep -q "^head: $theirs" "$old" && bash "$here/review.sh" check "$old" >/dev/null 2>&1; then
+     && grep -q "^head: $theirs" "$old" && bash "$here/review.sh" check "$old" --repo "$repo" >/dev/null 2>&1; then
     echo "note: the patch is unchanged since ${theirs:0:12}, so the review of ${theirs:0:12} holds for ${head:0:12}: $old" >&2
   else
     refused push-head-not-reviewed "no review of head ${head:0:12} at $review (a rebase carries the review of ${theirs:0:12} only when both heads are stamped and the patch is unchanged)" >&2

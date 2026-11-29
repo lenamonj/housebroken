@@ -180,6 +180,23 @@ passes && fail "a 7-character head cleared the gate"
 write_report sonnet "POST AS IS" "$now"
 awk '{printf "%s\r\n", $0}' "$report" > "$tmp/crlf" && mv "$tmp/crlf" "$report"
 passes || fail "a report saved with CRLF was refused"
+bash "$script" check "$report" --clone "$clone" --text "$reply" --repo octo/cat >/dev/null 2>&1 ||
+  fail "a report saved with CRLF was refused for the repository it names"
+
+# a report clears only the repository its review-of line names: octo-cat/x and
+# octo/cat-x share the report name review-octo-cat-x-<head12>.md
+for_repo() { bash "$script" check "$report" --clone "$clone" --text "$reply" --repo "$1" >/dev/null 2>&1; }
+write_report sonnet "POST AS IS" "$now"
+for_repo octo/cat || fail "a review of the repository it names was refused"
+for_repo Octo/CAT || fail "a review of the repository it names, written in another case, was refused"
+sed 's#^review-of: .*#review-of: octo-cat/x#' "$report" > "$tmp/other-repo" && mv "$tmp/other-repo" "$report"
+for_repo octo/cat-x && fail "a review of octo-cat/x cleared octo/cat-x, whose report name it shares"
+bash "$script" check "$report" --clone "$clone" --text "$reply" --repo octo/cat-x 2>&1 >/dev/null |
+  grep -q '^REFUSED: .* is a review of octo-cat/x, not of octo/cat-x: .*\[review-other-repository\]$' ||
+  fail "the review of another repository was not named"
+passes || fail "a check given no repository read the review-of line"
+sed '/^review-of:/d' "$report" > "$tmp/no-repo" && mv "$tmp/no-repo" "$report"
+for_repo octo/cat && fail "a report that names no repository cleared one"
 
 # a brief for a dirty clone, and a brief given Windows paths
 printf 'dirty\n' >> "$clone/a.txt"
